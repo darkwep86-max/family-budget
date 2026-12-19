@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ميزانية الأسرة" />
+  <title>ميزانية الأسرة | Family Budget</title>
+
+  <!-- Google Fonts: Cairo for Arabic, Inter for English -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Dynamic Manifest Data URI for PWA feel -->
+  <link rel="manifest" id="pwa-manifest" />
+
+  <style>
+    :root {
+      --font-ar: 'Cairo', system-ui, -apple-system, sans-serif;
+      --font-en: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    html[dir="rtl"] body { font-family: var(--font-ar); }
+    html[dir="ltr"] body { font-family: var(--font-en); }
+
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Smooth tab fade transition */
+    .tab-panel {
+      display: none;
+      animation: fadeSlideUp 0.25s ease-out;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+
+    /* Modal backdrop animation */
+    .modal-backdrop {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Safe area bottom padding for iOS */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 id="app-title" class="text-base sm:text-lg font-extrabold leading-tight truncate">ميزانية الأسرة</h1>
+          <p id="app-subtitle" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">إدارة شاملة للدخل والمصروفات</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Currency Selector -->
+        <select id="currency-select" onchange="changeCurrency(this.value)"
+          class="text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 outline-none cursor-pointer">
+          <option value="EGP">ج.م / EGP</option>
+          <option value="SAR">ر.س / SAR</option>
+          <option value="USD">$ / USD</option>
+          <option value="EUR">€ / EUR</option>
+        </select>
+
+        <!-- Install App Button -->
+        <button onclick="openInstallModal()" id="install-btn"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span data-i18n="installBtn">تثبيت التطبيق</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" aria-label="Toggle theme"
+          class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          <i id="theme-icon" data-lucide="moon" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </button>
+
+        <!-- Language Switcher -->
+        <button onclick="toggleLanguage()" id="lang-btn"
+          class="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold hover:opacity-90 transition">
+          EN
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:block max-w-6xl mx-auto px-4 border-t border-slate-100 dark:border-slate-800/70">
+      <div class="flex items-center gap-2 py-2">
+        <button onclick="switchTab('dashboard')" data-nav="dashboard"
+          class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span data-i18n="navDashboard">الملخص</span>
+        </button>
+        <button onclick="switchTab('family')" data-nav="family"
+          class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span data-i18n="navFamily">أفراد الأسرة</span>
+        </button>
+        <button onclick="switchTab('transactions')" data-nav="transactions"
+          class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+          <span data-i18n="navTransactions">الدخل والمصروفات</span>
+        </button>
+        <button onclick="switchTab('reports')" data-nav="reports"
+          class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span data-i18n="navReports">التقارير والنسخ</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Persistent Sticky Capital Balance Bar -->
+    <div id="sticky-capital-bar" class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-950/95 transition-colors duration-200">
+      <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <span class="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 shrink-0">
+            <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
+            <span data-i18n="stickyCapitalLabel">رصيد رأس المال:</span>
+          </span>
+          <span id="sticky-balance-value" dir="ltr" class="text-sm sm:text-base font-extrabold tabular-nums">0</span>
+          <span id="sticky-balance-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openCapitalModal()"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:border-teal-500 transition">
+            <i data-lucide="pencil" class="w-3 h-3"></i>
+            <span data-i18n="editCapitalBtn">تعديل رأس المال</span>
+          </button>
+          <button onclick="sendFullFamilyWhatsApp()"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-sm">
+            <i data-lucide="message-circle" class="w-3 h-3"></i>
+            <span class="hidden sm:inline" data-i18n="whatsappFullShort">تقرير واتساب</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 pt-5 pb-28 md:pb-12">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="tab-panel active space-y-5">
+      <!-- Quick Actions Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold" data-i18n="dashWelcome">نظرة عامة على الميزانية</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" id="dash-date"></p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button onclick="openIncomeModal()"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span data-i18n="addIncome">إضافة دخل</span>
+          </button>
+          <button onclick="openExpenseModal()"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i data-lucide="minus-circle" class="w-4 h-4"></i>
+            <span data-i18n="addExpense">إضافة مصروف</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Editable Capital Banner Card -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+            <i data-lucide="landmark" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-slate-500 dark:text-slate-400" data-i18n="capitalLabel">رأس المال الأساسي (الميزانية الموضوعة)</p>
+            <p id="kpi-capital-display" dir="ltr" class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white inline-block">0</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="quick-capital-input" type="number" step="any"
+            class="w-36 sm:w-40 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500"
+            placeholder="0" />
+          <button onclick="saveQuickCapital()"
+            class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition shadow-sm" data-i18n="save">حفظ</button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Total Income -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" data-i18n="totalIncome">إجمالي الدخل</span>
+            <div class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpi-income" class="text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0</p>
+        </div>
+
+        <!-- Total Expenses -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" data-i18n="totalExpenses">إجمالي المصروفات</span>
+            <div class="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <i data-lucide="trending-down" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpi-expenses" class="text-lg sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400">0</p>
+        </div>
+
+        <!-- Remaining Balance -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" data-i18n="remainingBalance">المتبقي</span>
+            <div id="kpi-balance-icon-wrap" class="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpi-balance" class="text-lg sm:text-2xl font-extrabold text-teal-600 dark:text-teal-400">0</p>
+          <p id="kpi-balance-status" class="text-[11px] font-semibold mt-0.5 text-slate-500 dark:text-slate-400"></p>
+        </div>
+
+        <!-- Savings Rate -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" data-i18n="savingsRate">نسبة التوفير</span>
+            <div class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpi-savings" class="text-lg sm:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">0%</p>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Spending by Category -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-teal-600"></i>
+              <span data-i18n="spendByCategory">المصروفات حسب البند</span>
+            </h3>
+          </div>
+          <div id="chart-categories" class="space-y-3"></div>
+        </div>
+
+        <!-- Spending by Family Member -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+              <span data-i18n="spendByMember">المصروفات حسب الفرد</span>
+            </h3>
+          </div>
+          <div id="chart-members" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- Recent Expenses -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-sm sm:text-base" data-i18n="recentExpenses">أحدث المصروفات</h3>
+          <button onclick="switchTab('transactions')" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline" data-i18n="viewAll">عرض الكل</button>
+        </div>
+        <div id="recent-expenses-list" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FAMILY MEMBERS ==================== -->
+    <section id="tab-family" class="tab-panel space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold" data-i18n="familyTitle">أفراد الأسرة ومصروفاتهم</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" data-i18n="familySub">بيانات كل شخص (الأب، الأم، الأولاد، البنات) مع المصروف الشخصي والمتبقي</p>
+        </div>
+        <button onclick="openMemberModal()"
+          class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span data-i18n="addMember">إضافة فرد</span>
+        </button>
+      </div>
+
+      <!-- Family Summary Bar -->
+      <div id="family-summary-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+      <!-- Members Cards Grid -->
+      <div id="family-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 3: INCOME & EXPENSES ==================== -->
+    <section id="tab-transactions" class="tab-panel space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold" data-i18n="txTitle">الدخل والمصروفات</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" data-i18n="txSub">سجل كل قبض وكل مصروف من الإبرة للصاروخ</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button onclick="openIncomeModal()"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span data-i18n="addIncome">إضافة دخل</span>
+          </button>
+          <button onclick="openExpenseModal()"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+            <i data-lucide="minus" class="w-4 h-4"></i>
+            <span data-i18n="addExpense">إضافة مصروف</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Income Section -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-sm sm:text-base text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+            <i data-lucide="banknote" class="w-4 h-4"></i>
+            <span data-i18n="incomeListTitle">مصادر الدخل والقبض</span>
+          </h3>
+          <span id="income-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">0</span>
+        </div>
+        <div id="income-list" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+      </div>
+
+      <!-- Expenses Filter & List -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-sm sm:text-base text-rose-600 dark:text-rose-400 flex items-center gap-2">
+            <i data-lucide="receipt" class="w-4 h-4"></i>
+            <span data-i18n="expensesListTitle">سجل المصروفات التفصيلي</span>
+          </h3>
+          <span id="expense-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">0</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="filter-search" type="text" oninput="renderExpensesList()"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500"
+            data-i18n-placeholder="searchPlaceholder" placeholder="بحث في المصروفات..." />
+
+          <select id="filter-category" onchange="renderExpensesList()"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500"></select>
+
+          <select id="filter-member" onchange="renderExpensesList()"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500"></select>
+        </div>
+
+        <div id="expenses-list" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: REPORTS & BACKUP ==================== -->
+    <section id="tab-reports" class="tab-panel space-y-5">
+      <div>
+        <h2 class="text-lg sm:text-xl font-extrabold" data-i18n="reportsTitle">التقارير وإدارة البيانات</h2>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" data-i18n="reportsSub">تصدير نسخة احتياطية أو ملف Excel/CSV، أو إعادة تعيين البيانات</p>
+      </div>
+
+      <!-- Data Actions Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <button onclick="sendFullFamilyWhatsApp()"
+          class="text-start bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-2xl p-4 shadow-sm transition group">
+          <div class="w-10 h-10 rounded-xl bg-white/20 text-white flex items-center justify-center mb-3 group-hover:scale-105 transition">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm" data-i18n="sendFullReport">إرسال تقرير الأسرة كامل</p>
+          <p class="text-xs text-emerald-50 mt-1" data-i18n="sendFullReportDesc">ملخص كامل عبر واتساب</p>
+        </button>
+
+        <button onclick="exportCSV()"
+          class="text-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 rounded-2xl p-4 shadow-sm transition group">
+          <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm" data-i18n="exportCSV">تصدير CSV (Excel)</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="exportCSVDesc">تحميل كل المصروفات كجدول</p>
+        </button>
+
+        <button onclick="exportJSON()"
+          class="text-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 rounded-2xl p-4 shadow-sm transition group">
+          <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+            <i data-lucide="download" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm" data-i18n="exportJSON">نسخة احتياطية JSON</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="exportJSONDesc">حفظ كل البيانات في ملف</p>
+        </button>
+
+        <button onclick="loadSampleData(true)"
+          class="text-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500 rounded-2xl p-4 shadow-sm transition group">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm" data-i18n="loadSample">بيانات تجريبية</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="loadSampleDesc">مثال جاهز لأسرة مصرية</p>
+        </button>
+
+        <button onclick="openClearConfirm()"
+          class="text-start bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-500 rounded-2xl p-4 shadow-sm transition group">
+          <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3 group-hover:scale-105 transition">
+            <i data-lucide="trash-2" class="w-5 h-5"></i>
+          </div>
+          <p class="font-bold text-sm text-rose-600 dark:text-rose-400" data-i18n="clearAll">مسح كل البيانات</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="clearAllDesc">البدء من الصفر</p>
+        </button>
+      </div>
+
+      <!-- Mobile Install App Card -->
+      <div class="bg-gradient-to-br from-teal-600 to-emerald-700 text-white rounded-2xl p-5 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h3 class="font-extrabold text-base flex items-center gap-2">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+            <span data-i18n="pwaBannerTitle">ثبّت التطبيق على موبايلك</span>
+          </h3>
+          <p class="text-xs sm:text-sm text-teal-50/90" data-i18n="pwaBannerDesc">يمكنك إضافة الصفحة إلى الشاشة الرئيسية لتعمل كتطبيق مستقل سريع.</p>
+        </div>
+        <button onclick="openInstallModal()"
+          class="px-4 py-2.5 rounded-xl bg-white text-teal-800 text-xs sm:text-sm font-extrabold shadow-sm hover:bg-teal-50 transition shrink-0" data-i18n="howToInstall">
+          طريقة التثبيت
+        </button>
+      </div>
+
+      <!-- Category Detailed Breakdown Table -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <h3 class="font-bold text-sm sm:text-base mb-4" data-i18n="detailedReport">تفاصيل البنود والنسب</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <th class="py-2.5 text-start font-bold" data-i18n="colCategory">البند</th>
+                <th class="py-2.5 text-start font-bold" data-i18n="colCount">العدد</th>
+                <th class="py-2.5 text-start font-bold" data-i18n="colTotal">الإجمالي</th>
+                <th class="py-2.5 text-start font-bold" data-i18n="colPercent">النسبة</th>
+              </tr>
+            </thead>
+            <tbody id="report-category-table" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe">
+    <div class="grid grid-cols-4 h-16">
+      <button onclick="switchTab('dashboard')" data-nav-mobile="dashboard"
+        class="nav-mobile-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span data-i18n="navDashboardShort">الملخص</span>
+      </button>
+      <button onclick="switchTab('family')" data-nav-mobile="family"
+        class="nav-mobile-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span data-i18n="navFamilyShort">الأسرة</span>
+      </button>
+      <button onclick="switchTab('transactions')" data-nav-mobile="transactions"
+        class="nav-mobile-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition">
+        <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+        <span data-i18n="navTransactionsShort">الحسابات</span>
+      </button>
+      <button onclick="switchTab('reports')" data-nav-mobile="reports"
+        class="nav-mobile-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span data-i18n="navReportsShort">التقارير</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Capital Edit Modal -->
+  <div id="modal-capital" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i data-lucide="landmark" class="w-5 h-5 text-teal-600"></i>
+          <span data-i18n="editCapitalBtn">تعديل رأس المال</span>
+        </h3>
+        <button onclick="closeModal('modal-capital')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="saveModalCapital(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="capitalLabel">رأس المال الأساسي (الميزانية الموضوعة)</label>
+          <input id="modal-capital-input" type="number" step="any" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition" data-i18n="save">
+          حفظ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Member Modal (Add / Edit) -->
+  <div id="modal-member" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-member-title" class="text-lg font-extrabold" data-i18n="addMember">إضافة فرد</h3>
+        <button onclick="closeModal('modal-member')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-member" onsubmit="saveMember(event)" class="space-y-3.5">
+        <input type="hidden" id="member-id" />
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="labelName">الاسم</label>
+          <input id="member-name" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelRole">الدور</label>
+            <select id="member-role"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="father" data-i18n="roleFather">رب الأسرة</option>
+              <option value="mother" data-i18n="roleMother">الأم</option>
+              <option value="son" data-i18n="roleSon">ابن</option>
+              <option value="daughter" data-i18n="roleDaughter">ابنة</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelGender">النوع</label>
+            <select id="member-gender"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="male" data-i18n="genderMale">ذكر</option>
+              <option value="female" data-i18n="genderFemale">أنثى</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelAge">العمر</label>
+            <input id="member-age" type="number" min="0" max="120" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelAllowanceFreq">دورية المصروف</label>
+            <select id="member-freq"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="monthly" data-i18n="freqMonthly">شهري</option>
+              <option value="weekly" data-i18n="freqWeekly">أسبوعي</option>
+              <option value="daily" data-i18n="freqDaily">يومي</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="labelAllowance">المصروف الشخصي المحدد</label>
+          <input id="member-allowance" type="number" min="0" step="any" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="labelPhone">رقم التليفون / واتساب (اختياري)</label>
+          <input id="member-phone" type="tel" dir="ltr" placeholder="01012345678 / +2010..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition" data-i18n="save">
+          حفظ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Expense Modal -->
+  <div id="modal-expense" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-rose-600 dark:text-rose-400" data-i18n="addExpense">إضافة مصروف</h3>
+        <button onclick="closeModal('modal-expense')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-expense" onsubmit="saveExpense(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="labelExpenseTitle">وصف المصروف</label>
+          <input id="expense-title" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelAmount">المبلغ</label>
+            <input id="expense-amount" type="number" min="0.01" step="any" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelDate">التاريخ</label>
+            <input id="expense-date" type="date" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelCategory">البند / التصنيف</label>
+            <select id="expense-category"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1" data-i18n="labelMember">صاحب المصروف</label>
+            <select id="expense-member"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1" data-i18n="labelNotes">ملاحظات (اختياري)</label>
+          <input id="expense-notes" type="text"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition" data-i18n="save">
+          حفظ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Install App Modal -->
+  <div id="modal-install" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-teal-600"></i>
+          <span data-i18n="installModalTitle">تثبيت التطبيق على الموبايل</span>
+        </h3>
+        <button onclick="closeModal('modal-install')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800">
+          <p class="font-bold text-slate-900 dark:text-white mb-1">Android (Chrome):</p>
+          <p class="text-xs leading-relaxed" data-i18n="installAndroid">اضغط على القائمة (⋮) أعلى المتصفح ثم اختر "إضافة إلى الشاشة الرئيسية / Install App".</p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800">
+          <p class="font-bold text-slate-900 dark:text-white mb-1">iPhone / iPad (Safari):</p>
+          <p class="text-xs leading-relaxed" data-i18n="installIOS">اضغط على زر المشاركة (Share) أسفل الشاشة ثم اختر "إضافة إلى الشاشة الرئيسية (Add to Home Screen)".</p>
+        </div>
+      </div>
+      <button onclick="closeModal('modal-install')" class="w-full py-2.5 rounded-xl bg-teal-600 text-white font-bold text-sm" data-i18n="gotIt">فهمت</button>
+    </div>
+  </div>
+
+  <!-- Clear All Confirmation Modal -->
+  <div id="modal-clear" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 modal-backdrop">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base" data-i18n="clearConfirmTitle">مسح جميع البيانات؟</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="clearConfirmDesc">لا يمكن التراجع عن هذه الخطوة إلا إذا كنت حفظت نسخة احتياطية.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="closeModal('modal-clear')" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm" data-i18n="cancel">إلغاء</button>
+        <button onclick="confirmClearAll()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm" data-i18n="confirmDelete">نعم، امسح الكل</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== CONFIGURATION & I18N ====================
+    const STORAGE_KEY = 'family_budget_app_v1';
+
+    const CURRENCY_LABELS = {
+      EGP: { ar: 'ج.م', en: 'EGP' },
+      SAR: { ar: 'ر.س', en: 'SAR' },
+      USD: { ar: '$', en: 'USD' },
+      EUR: { ar: '€', en: 'EUR' }
+    };
+
+    const CATEGORIES = [
+      { id: 'food', icon: 'utensils', color: 'bg-orange-500', soft: 'bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-400', ar: 'أكل وشرب', en: 'Food & Drink' },
+      { id: 'school', icon: 'graduation-cap', color: 'bg-blue-500', soft: 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400', ar: 'مدرسة ودروس', en: 'School & Education' },
+      { id: 'bills', icon: 'zap', color: 'bg-amber-500', soft: 'bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400', ar: 'فواتير وإيجار', en: 'Bills & Rent' },
+      { id: 'health', icon: 'heart-pulse', color: 'bg-rose-500', soft: 'bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-400', ar: 'صحة وعلاج', en: 'Health & Medicine' },
+      { id: 'clothing', icon: 'shirt', color: 'bg-purple-500', soft: 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-400', ar: 'ملابس', en: 'Clothing' },
+      { id: 'transport', icon: 'car', color: 'bg-cyan-500', soft: 'bg-cyan-100 text-cyan-600 dark:bg-cyan-900/40 dark:text-cyan-400', ar: 'مواصلات', en: 'Transportation' },
+      { id: 'allowance', icon: 'wallet', color: 'bg-teal-500', soft: 'bg-teal-100 text-teal-600 dark:bg-teal-900/40 dark:text-teal-400', ar: 'مصروف شخصي', en: 'Personal Allowance' },
+      { id: 'entertainment', icon: 'smile', color: 'bg-pink-500', soft: 'bg-pink-100 text-pink-600 dark:bg-pink-900/40 dark:text-pink-400', ar: 'ترفيه وخروجات', en: 'Entertainment' },
+      { id: 'other', icon: 'package', color: 'bg-slate-500', soft: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300', ar: 'طوارئ / أخرى', en: 'Emergency / Other' }
+    ];
+
+    const I18N = {
+      ar: {
+        appTitle: 'ميزانية الأسرة',
+        appSubtitle: 'إدارة شاملة للدخل والمصروفات',
+        installBtn: 'تثبيت التطبيق',
+        navDashboard: 'الملخص',
+        navFamily: 'أفراد الأسرة',
+        navTransactions: 'الدخل والمصروفات',
+        navReports: 'التقارير والنسخ',
+        navDashboardShort: 'الملخص',
+        navFamilyShort: 'الأسرة',
+        navTransactionsShort: 'الحسابات',
+        navReportsShort: 'التقارير',
+        dashWelcome: 'نظرة عامة على الميزانية',
+        addIncome: 'إضافة دخل',
+        addExpense: 'إضافة مصروف',
+        totalIncome: 'إجمالي الدخل',
+        totalExpenses: 'إجمالي المصروفات',
+        remainingBalance: 'المتبقي',
+        savingsRate: 'نسبة التوفير',
+        surplus: 'فائض في الميزانية',
+        deficit: 'عجز في الميزانية',
+        balanced: 'متوازن',
+        spendByCategory: 'المصروفات حسب البند',
+        spendByMember: 'المصروفات حسب الفرد',
+        recentExpenses: 'أحدث المصروفات',
+        viewAll: 'عرض الكل',
+        familyTitle: 'أفراد الأسرة ومصروفاتهم',
+        familySub: 'بيانات كل شخص (الأب، الأم، الأولاد، البنات) مع المصروف الشخصي والمتبقي',
+        addMember: 'إضافة فرد',
+        editMember: 'تعديل بيانات الفرد',
+        txTitle: 'الدخل والمصروفات',
+        txSub: 'سجل كل قبض وكل مصروف من الإبرة للصاروخ',
+        incomeListTitle: 'مصادر الدخل والقبض',
+        expensesListTitle: 'سجل المصروفات التفصيلي',
+        searchPlaceholder: 'بحث في المصروفات...',
+        reportsTitle: 'التقارير وإدارة البيانات',
+        reportsSub: 'تصدير نسخة احتياطية أو ملف Excel/CSV، أو إعادة تعيين البيانات',
+        exportCSV: 'تصدير CSV (Excel)',
+        exportCSVDesc: 'تحميل كل المصروفات كجدول',
+        exportJSON: 'نسخة احتياطية JSON',
+        exportJSONDesc: 'حفظ كل البيانات في ملف',
+        loadSample: 'بيانات تجريبية',
+        loadSampleDesc: 'مثال جاهز لأسرة مصرية',
+        clearAll: 'مسح كل البيانات',
+        clearAllDesc: 'البدء من الصفر',
+        pwaBannerTitle: 'ثبّت التطبيق على موبايلك',
+        pwaBannerDesc: 'يمكنك إضافة الصفحة إلى الشاشة الرئيسية لتعمل كتطبيق مستقل سريع.',
+        howToInstall: 'طريقة التثبيت',
+        detailedReport: 'تفاصيل البنود والنسب',
+        colCategory: 'البند',
+        colCount: 'العدد',
+        colTotal: 'الإجمالي',
+        colPercent: 'النسبة',
+        labelName: 'الاسم',
+        labelRole: 'الدور',
+        roleFather: 'رب الأسرة',
+        roleMother: 'الأم',
+        roleSon: 'ابن',
+        roleDaughter: 'ابنة',
+        labelGender: 'النوع',
+        genderMale: 'ذكر',
+        genderFemale: 'أنثى',
+        labelAge: 'العمر',
+        labelAllowanceFreq: 'دورية المصروف',
+        freqMonthly: 'شهري',
+        freqWeekly: 'أسبوعي',
+        freqDaily: 'يومي',
+        freqOnetime: 'مرة واحدة',
+        labelAllowance: 'المصروف الشخصي المحدد',
+        labelSource: 'المصدر / الوصف',
+        labelAmount: 'المبلغ',
+        labelFreq: 'التكرار',
+        labelDate: 'التاريخ',
+        labelAssignedTo: 'تابع لـ',
+        labelExpenseTitle: 'وصف المصروف',
+        labelCategory: 'البند / التصنيف',
+        labelMember: 'صاحب المصروف',
+        labelNotes: 'ملاحظات (اختياري)',
+        save: 'حفظ',
+        cancel: 'إلغاء',
+        gotIt: 'فهمت',
+        generalFamily: 'الأسرة كلها',
+        allCategories: 'كل البنود',
+        allMembers: 'كل الأفراد',
+        ageUnit: 'سنة',
+        allowanceLabel: 'المصروف',
+        spentLabel: 'المصروف الفعلي',
+        remainingLabel: 'المتبقي',
+        membersCount: 'عدد الأفراد',
+        totalAllowances: 'إجمالي المصروفات الشخصية',
+        boysCount: 'ذكور / شباب',
+        girlsCount: 'إناث / بنات',
+        noData: 'لا توجد بيانات مسجلة بعد',
+        installModalTitle: 'تثبيت التطبيق على الموبايل',
+        installAndroid: 'اضغط على القائمة (⋮) أعلى المتصفح ثم اختر "إضافة إلى الشاشة الرئيسية / Install App".',
+        installIOS: 'اضغط على زر المشاركة (Share) أسفل الشاشة ثم اختر "إضافة إلى الشاشة الرئيسية (Add to Home Screen)".',
+        clearConfirmTitle: 'مسح جميع البيانات؟',
+        clearConfirmDesc: 'لا يمكن التراجع عن هذه الخطوة إلا إذا كنت حفظت نسخة احتياطية.',
+        confirmDelete: 'نعم، امسح الكل',
+        toastSaved: 'تم الحفظ بنجاح',
+        toastDeleted: 'تم الحذف',
+        toastSampleLoaded: 'تم تحميل البيانات التجريبية',
+        toastCleared: 'تم مسح جميع البيانات',
+        toastExported: 'تم تنزيل الملف بنجاح',
+        stickyCapitalLabel: 'رصيد رأس المال:',
+        editCapitalBtn: 'تعديل رأس المال',
+        capitalLabel: 'رأس المال الأساسي (الميزانية الموضوعة)',
+        whatsappFullShort: 'تقرير واتساب',
+        sendFullReport: 'إرسال تقرير الأسرة كامل',
+        sendFullReportDesc: 'ملخص كامل عبر واتساب',
+        sendMemberWA: 'إرسال تقرير واتساب',
+        labelPhone: 'رقم التليفون / واتساب (اختياري)',
+        deficitBadge: 'عجز في الميزانية',
+        surplusBadge: 'فائض متاح',
+        balancedBadge: 'متوازن',
+        toastCapitalSaved: 'تم تحديث رأس المال بنجاح',
+        waNoPhone: 'بدون رقم هاتف مسجل'
+      },
+      en: {
+        appTitle: 'Family Budget',
+        appSubtitle: 'Complete Income & Expense Tracker',
+        installBtn: 'Install App',
+        navDashboard: 'Dashboard',
+        navFamily: 'Family Members',
+        navTransactions: 'Income & Expenses',
+        navReports: 'Reports & Backup',
+        navDashboardShort: 'Summary',
+        navFamilyShort: 'Family',
+        navTransactionsShort: 'Records',
+        navReportsShort: 'Reports',
+        dashWelcome: 'Budget Overview',
+        addIncome: 'Add Income',
+        addExpense: 'Add Expense',
+        totalIncome: 'Total Income',
+        totalExpenses: 'Total Expenses',
+        remainingBalance: 'Remaining',
+        savingsRate: 'Savings Rate',
+        surplus: 'Budget Surplus',
+        deficit: 'Budget Deficit',
+        balanced: 'Balanced',
+        spendByCategory: 'Spending by Category',
+        spendByMember: 'Spending by Member',
+        recentExpenses: 'Recent Expenses',
+        viewAll: 'View All',
+        familyTitle: 'Family Members & Allowances',
+        familySub: 'Track every person (father, mother, sons, daughters) and their personal budget',
+        addMember: 'Add Member',
+        editMember: 'Edit Member',
+        txTitle: 'Income & Expenses',
+        txSub: 'Log every paycheck and every single expense',
+        incomeListTitle: 'Income Sources',
+        expensesListTitle: 'Detailed Expenses Log',
+        searchPlaceholder: 'Search expenses...',
+        reportsTitle: 'Reports & Data Management',
+        reportsSub: 'Export backups to CSV/JSON or reset your data',
+        exportCSV: 'Export CSV (Excel)',
+        exportCSVDesc: 'Download expenses as a sheet',
+        exportJSON: 'JSON Backup',
+        exportJSONDesc: 'Save all data to a file',
+        loadSample: 'Load Sample Data',
+        loadSampleDesc: 'Realistic Egyptian family demo',
+        clearAll: 'Clear All Data',
+        clearAllDesc: 'Start fresh from zero',
+        pwaBannerTitle: 'Install on Your Phone',
+        pwaBannerDesc: 'Add this page to your home screen to use it like a native mobile app.',
+        howToInstall: 'How to Install',
+        detailedReport: 'Category Breakdown',
+        colCategory: 'Category',
+        colCount: 'Count',
+        colTotal: 'Total',
+        colPercent: 'Share',
+        labelName: 'Name',
+        labelRole: 'Role',
+        roleFather: 'Head of Household',
+        roleMother: 'Mother',
+        roleSon: 'Son',
+        roleDaughter: 'Daughter',
+        labelGender: 'Gender',
+        genderMale: 'Male',
+        genderFemale: 'Female',
+        labelAge: 'Age',
+        labelAllowanceFreq: 'Allowance Frequency',
+        freqMonthly: 'Monthly',
+        freqWeekly: 'Weekly',
+        freqDaily: 'Daily',
+        freqOnetime: 'One-time',
+        labelAllowance: 'Fixed Allowance',
+        labelSource: 'Source / Title',
+        labelAmount: 'Amount',
+        labelFreq: 'Frequency',
+        labelDate: 'Date',
+        labelAssignedTo: 'Assigned To',
+        labelExpenseTitle: 'Expense Description',
+        labelCategory: 'Category',
+        labelMember: 'Family Member',
+        labelNotes: 'Notes (Optional)',
+        save: 'Save',
+        cancel: 'Cancel',
+        gotIt: 'Got It',
+        generalFamily: 'General Family',
+        allCategories: 'All Categories',
+        allMembers: 'All Members',
+        ageUnit: 'yrs',
+        allowanceLabel: 'Allowance',
+        spentLabel: 'Spent',
+        remainingLabel: 'Left',
+        membersCount: 'Total Members',
+        totalAllowances: 'Total Allowances',
+        boysCount: 'Male',
+        girlsCount: 'Female',
+        noData: 'No records yet',
+        installModalTitle: 'Install App on Mobile',
+        installAndroid: 'Tap the menu (⋮) in Chrome and select "Add to Home Screen / Install App".',
+        installIOS: 'Tap the Share icon in Safari and choose "Add to Home Screen".',
+        clearConfirmTitle: 'Clear all data?',
+        clearConfirmDesc: 'This cannot be undone unless you have downloaded a backup.',
+        confirmDelete: 'Yes, Clear All',
+        toastSaved: 'Saved successfully',
+        toastDeleted: 'Deleted',
+        toastSampleLoaded: 'Sample data loaded',
+        toastCleared: 'All data cleared',
+        toastExported: 'File downloaded successfully',
+        stickyCapitalLabel: 'Capital Balance:',
+        editCapitalBtn: 'Edit Capital',
+        capitalLabel: 'Main Capital / Starting Budget',
+        whatsappFullShort: 'WhatsApp Report',
+        sendFullReport: 'Send Full Family Report',
+        sendFullReportDesc: 'Complete summary via WhatsApp',
+        sendMemberWA: 'Send WhatsApp Report',
+        labelPhone: 'Phone / WhatsApp (Optional)',
+        deficitBadge: 'Budget Deficit',
+        surplusBadge: 'Surplus',
+        balancedBadge: 'Balanced',
+        toastCapitalSaved: 'Capital updated successfully',
+        waNoPhone: 'No phone number'
+      }
+    };
+
+    // ==================== STATE ====================
+    let state = {
+      lang: 'ar',
+      theme: 'light',
+      currency: 'EGP',
+      capital: 0,
+      members: [],
+      incomes: [],
+      expenses: []
+    };
+
+    const todayISO = () => new Date().toISOString().split('T')[0];
+
+    function getSampleData() {
+      const d = todayISO();
+      return {
+        capital: 10000,
+        members: [
+          { id: 'm1', name: 'أحمد (الأب)', role: 'father', gender: 'male', age: 42, allowance: 2500, freq: 'monthly', phone: '01001234567' },
+          { id: 'm2', name: 'منى (الأم)', role: 'mother', gender: 'female', age: 37, allowance: 2000, freq: 'monthly', phone: '01007654321' },
+          { id: 'm3', name: 'يوسف', role: 'son', gender: 'male', age: 15, allowance: 300, freq: 'weekly', phone: '' },
+          { id: 'm4', name: 'سارة', role: 'daughter', gender: 'female', age: 11, allowance: 200, freq: 'weekly', phone: '' }
+        ],
+        incomes: [
+          { id: 'i1', source: 'القبض الشهري - أحمد', amount: 18500, freq: 'monthly', date: d, memberId: 'm1' },
+          { id: 'i2', source: 'دخل إضافي (عمل حر)', amount: 4500, freq: 'onetime', date: d, memberId: 'm1' },
+          { id: 'i3', source: 'راتب منى', amount: 7000, freq: 'monthly', date: d, memberId: 'm2' }
+        ],
+        expenses: [
+          { id: 'e1', title: 'إيجار الشقة', amount: 4500, category: 'bills', memberId: 'general', date: d, notes: 'إيجار الشهر' },
+          { id: 'e2', title: 'مشتريات السوبرماركت', amount: 3800, category: 'food', memberId: 'general', date: d, notes: 'خضار وفاكهة ولحوم' },
+          { id: 'e3', title: 'مصاريف مدرسة يوسف وسارة', amount: 2400, category: 'school', memberId: 'm3', date: d, notes: 'قسط + دروس' },
+          { id: 'e4', title: 'فاتورة الكهرباء والنت', amount: 950, category: 'bills', memberId: 'general', date: d, notes: '' },
+          { id: 'e5', title: 'كشف دكتور وعلاج', amount: 650, category: 'health', memberId: 'm4', date: d, notes: 'صيدلية' },
+          { id: 'e6', title: 'مصروف يوسف الأسبوعي', amount: 300, category: 'allowance', memberId: 'm3', date: d, notes: '' },
+          { id: 'e7', title: 'مصروف سارة الأسبوعي', amount: 200, category: 'allowance', memberId: 'm4', date: d, notes: '' },
+          { id: 'e8', title: 'مواصلات وبنزين', amount: 1100, category: 'transport', memberId: 'm1', date: d, notes: '' },
+          { id: 'e9', title: 'خروجة نهاية الأسبوع', amount: 850, category: 'entertainment', memberId: 'general', date: d, notes: '' }
+        ]
+      };
+    }
+
+    // ==================== PERSISTENCE ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+          if (typeof state.capital !== 'number') state.capital = 0;
+        } else {
+          const sample = getSampleData();
+          state.capital = sample.capital;
+          state.members = sample.members;
+          state.incomes = sample.incomes;
+          state.expenses = sample.expenses;
+          saveState();
+        }
+      } catch (e) {
+        const sample = getSampleData();
+        state.capital = sample.capital;
+        state.members = sample.members;
+        state.incomes = sample.incomes;
+        state.expenses = sample.expenses;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // ==================== HELPERS ====================
+    const t = (key) => I18N[state.lang][key] || key;
+
+    function formatMoney(num) {
+      const val = Number(num || 0);
+      const sign = val < 0 ? '-' : '';
+      const formatted = Math.abs(val).toLocaleString(state.lang === 'ar' ? 'ar-EG' : 'en-US', {
+        maximumFractionDigits: 0
+      });
+      const label = CURRENCY_LABELS[state.currency][state.lang];
+      return `${sign}${formatted} ${label}`;
+    }
+
+    function formatWhatsAppPhone(phone) {
+      if (!phone) return '';
+      let digits = String(phone).replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      // Auto-prefix Egyptian local mobile numbers (e.g. 010... -> 2010...)
+      if (digits.startsWith('01') && digits.length === 11) {
+        digits = '20' + digits.slice(1);
+      }
+      return digits;
+    }
+
+    function getBudgetTotals() {
+      const capital = Number(state.capital || 0);
+      const totalIncome = state.incomes.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const totalExpenses = state.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const availablePool = capital + totalIncome;
+      const balance = availablePool - totalExpenses;
+      const savingsRate = availablePool > 0 ? Math.round((balance / availablePool) * 100) : 0;
+      return { capital, totalIncome, totalExpenses, availablePool, balance, savingsRate };
+    }
+
+    function openCapitalModal() {
+      document.getElementById('modal-capital-input').value = Number(state.capital || 0);
+      openModal('modal-capital');
+    }
+
+    function saveQuickCapital() {
+      const val = Number(document.getElementById('quick-capital-input').value || 0);
+      state.capital = isNaN(val) ? 0 : val;
+      saveState();
+      renderAll();
+      showToast(t('toastCapitalSaved'));
+    }
+
+    function saveModalCapital(e) {
+      e.preventDefault();
+      const val = Number(document.getElementById('modal-capital-input').value || 0);
+      state.capital = isNaN(val) ? 0 : val;
+      saveState();
+      closeModal('modal-capital');
+      renderAll();
+      showToast(t('toastCapitalSaved'));
+    }
+
+    function sendMemberWhatsApp(memberId) {
+      const m = state.members.find(x => x.id === memberId);
+      if (!m) return;
+      const spent = state.expenses
+        .filter(e => e.memberId === m.id)
+        .reduce((s, e) => s + Number(e.amount || 0), 0);
+      const left = Number(m.allowance || 0) - spent;
+      const isAr = state.lang === 'ar';
+
+      const lines = isAr
+        ? [
+            `📊 *تقرير المصروفات - ${m.name}*`,
+            `التاريخ: ${todayISO()}`,
+            `الدور: ${getRoleLabel(m.role)} | العمر: ${m.age} سنة`,
+            `━━━━━━━━━━━━━━`,
+            `• المصروف المحدد (${getFreqLabel(m.freq)}): ${formatMoney(m.allowance)}`,
+            `• المصروف الفعلي: ${formatMoney(spent)}`,
+            `• المتبقي: ${formatMoney(left)} ${left < 0 ? '⚠️ (تجاوز الميزانية)' : '✅'}`
+          ]
+        : [
+            `📊 *Expense Report - ${m.name}*`,
+            `Date: ${todayISO()}`,
+            `Role: ${getRoleLabel(m.role)} | Age: ${m.age} yrs`,
+            `━━━━━━━━━━━━━━`,
+            `• Allowance (${getFreqLabel(m.freq)}): ${formatMoney(m.allowance)}`,
+            `• Total Spent: ${formatMoney(spent)}`,
+            `• Remaining: ${formatMoney(left)} ${left < 0 ? '⚠️ (Over Budget)' : '✅'}`
+          ];
+
+      const phone = formatWhatsAppPhone(m.phone);
+      const text = encodeURIComponent(lines.join('\n'));
+      const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+      window.open(url, '_blank');
+    }
+
+    function sendFullFamilyWhatsApp() {
+      const { capital, totalIncome, totalExpenses, balance } = getBudgetTotals();
+      const isAr = state.lang === 'ar';
+      const statusText = balance < 0
+        ? (isAr ? '⚠️ عجز في الميزانية' : '⚠️ Budget Deficit')
+        : (balance > 0 ? (isAr ? '✅ فائض متاح' : '✅ Surplus') : (isAr ? 'متوازن' : 'Balanced'));
+
+      const memberLines = state.members.map(m => {
+        const spent = state.expenses.filter(e => e.memberId === m.id).reduce((s, e) => s + Number(e.amount || 0), 0);
+        return `• ${m.name}: ${formatMoney(spent)}`;
+      });
+
+      const catTotals = {};
+      state.expenses.forEach(e => {
+        catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0);
+      });
+      const catLines = Object.entries(catTotals)
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, sum]) => {
+          const cat = getCategory(id);
+          return `• ${isAr ? cat.ar : cat.en}: ${formatMoney(sum)}`;
+        });
+
+      const lines = isAr
+        ? [
+            `🏠 *تقرير ميزانية الأسرة الشامل*`,
+            `التاريخ: ${todayISO()}`,
+            `━━━━━━━━━━━━━━`,
+            `💰 رأس المال: ${formatMoney(capital)}`,
+            `📈 إجمالي الدخل: ${formatMoney(totalIncome)}`,
+            `📉 إجمالي المصروفات: ${formatMoney(totalExpenses)}`,
+            `⚖️ المتبقي من الميزانية: ${formatMoney(balance)} (${statusText})`,
+            ``,
+            `👥 *مصروفات الأفراد:*`,
+            ...(memberLines.length ? memberLines : ['لا توجد بيانات']),
+            ``,
+            `🧾 *المصروفات حسب البند:*`,
+            ...(catLines.length ? catLines : ['لا توجد بيانات'])
+          ]
+        : [
+            `🏠 *Full Family Budget Report*`,
+            `Date: ${todayISO()}`,
+            `━━━━━━━━━━━━━━`,
+            `💰 Capital: ${formatMoney(capital)}`,
+            `📈 Total Income: ${formatMoney(totalIncome)}`,
+            `📉 Total Expenses: ${formatMoney(totalExpenses)}`,
+            `⚖️ Remaining Balance: ${formatMoney(balance)} (${statusText})`,
+            ``,
+            `👥 *Spending by Member:*`,
+            ...(memberLines.length ? memberLines : ['No data']),
+            ``,
+            `🧾 *Spending by Category:*`,
+            ...(catLines.length ? catLines : ['No data'])
+          ];
+
+      const text = encodeURIComponent(lines.join('\n'));
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
+
+    function getCategory(id) {
+      return CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function getMemberName(id) {
+      if (!id || id === 'general') return t('generalFamily');
+      const m = state.members.find(x => x.id === id);
+      return m ? m.name : t('generalFamily');
+    }
+
+    function getRoleLabel(role) {
+      const map = { father: 'roleFather', mother: 'roleMother', son: 'roleSon', daughter: 'roleDaughter' };
+      return t(map[role] || 'roleSon');
+    }
+
+    function getFreqLabel(freq) {
+      const map = { monthly: 'freqMonthly', weekly: 'freqWeekly', daily: 'freqDaily', onetime: 'freqOnetime' };
+      return t(map[freq] || 'freqMonthly');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'danger' ? 'bg-rose-600' : 'bg-slate-900 dark:bg-teal-600';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center transition-all duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2200);
+    }
+
+    // ==================== PWA MANIFEST ====================
+    function setupManifest() {
+      const manifest = {
+        name: 'ميزانية الأسرة | Family Budget',
+        short_name: 'ميزانية الأسرة',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0f766e',
+        theme_color: '#0f766e',
+        orientation: 'portrait'
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+    }
+
+    // ==================== THEME & LANGUAGE ====================
+    function applyTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('theme-icon');
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+        icon.setAttribute('data-lucide', 'sun');
+      } else {
+        html.classList.remove('dark');
+        icon.setAttribute('data-lucide', 'moon');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      saveState();
+      applyLanguage();
+      renderAll();
+    }
+
+    function changeCurrency(curr) {
+      state.currency = curr;
+      saveState();
+      renderAll();
+    }
+
+    function applyLanguage() {
+      const html = document.documentElement;
+      const isAr = state.lang === 'ar';
+      html.lang = isAr ? 'ar' : 'en';
+      html.dir = isAr ? 'rtl' : 'ltr';
+
+      document.getElementById('app-title').textContent = t('appTitle');
+      document.getElementById('app-subtitle').textContent = t('appSubtitle');
+      document.getElementById('lang-btn').textContent = isAr ? 'EN' : 'عربي';
+      document.getElementById('currency-select').value = state.currency;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        el.placeholder = t(key);
+      });
+
+      const dateOpts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      document.getElementById('dash-date').textContent = new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US', dateOpts);
+    }
+
+    // ==================== NAVIGATION ====================
+    let activeTab = 'dashboard';
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`tab-${tab}`).classList.add('active');
+
+      // Desktop nav styling
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-nav') === tab;
+        btn.className = `nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition ${
+          isCurrent
+            ? 'bg-teal-600 text-white shadow-sm'
+            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`;
+      });
+
+      // Mobile nav styling
+      document.querySelectorAll('.nav-mobile-btn').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-nav-mobile') === tab;
+        btn.className = `nav-mobile-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ${
+          isCurrent ? 'text-teal-600 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    // ==================== MODALS ====================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+    function openInstallModal() { openModal('modal-install'); }
+    function openClearConfirm() { openModal('modal-clear'); }
+
+    function populateDropdowns() {
+      const catOpts = CATEGORIES.map(c => `<option value="${c.id}">${state.lang === 'ar' ? c.ar : c.en}</option>`).join('');
+      document.getElementById('expense-category').innerHTML = catOpts;
+      document.getElementById('filter-category').innerHTML = `<option value="all">${t('allCategories')}</option>` + catOpts;
+
+      const memberOpts = state.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      document.getElementById('income-member').innerHTML = `<option value="general">${t('generalFamily')}</option>` + memberOpts;
+      document.getElementById('expense-member').innerHTML = `<option value="general">${t('generalFamily')}</option>` + memberOpts;
+      document.getElementById('filter-member').innerHTML = `<option value="all">${t('allMembers')}</option><option value="general">${t('generalFamily')}</option>` + memberOpts;
+    }
+
+    // Member CRUD
+    function openMemberModal(memberId = null) {
+      const form = document.getElementById('form-member');
+      form.reset();
+      if (memberId) {
+        const m = state.members.find(x => x.id === memberId);
+        if (!m) return;
+        document.getElementById('modal-member-title').textContent = t('editMember');
+        document.getElementById('member-id').value = m.id;
+        document.getElementById('member-name').value = m.name;
+        document.getElementById('member-role').value = m.role;
+        document.getElementById('member-gender').value = m.gender;
+        document.getElementById('member-age').value = m.age;
+        document.getElementById('member-freq').value = m.freq;
+        document.getElementById('member-allowance').value = m.allowance;
+        document.getElementById('member-phone').value = m.phone || '';
+      } else {
+        document.getElementById('modal-member-title').textContent = t('addMember');
+        document.getElementById('member-id').value = '';
+        document.getElementById('member-phone').value = '';
+      }
+      openModal('modal-member');
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      const id = document.getElementById('member-id').value;
+      const member = {
+        id: id || 'm_' + Date.now(),
+        name: document.getElementById('member-name').value.trim(),
+        role: document.getElementById('member-role').value,
+        gender: document.getElementById('member-gender').value,
+        age: Number(document.getElementById('member-age').value),
+        freq: document.getElementById('member-freq').value,
+        allowance: Number(document.getElementById('member-allowance').value),
+        phone: document.getElementById('member-phone').value.trim()
+      };
+      if (id) {
+        const idx = state.members.findIndex(x => x.id === id);
+        if (idx > -1) state.members[idx] = member;
+      } else {
+        state.members.push(member);
+      }
+      saveState();
+      closeModal('modal-member');
+      renderAll();
+      showToast(t('toastSaved'));
+    }
+
+    function deleteMember(id) {
+      state.members = state.members.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast(t('toastDeleted'), 'danger');
+    }
+
+    // Income CRUD
+    function openIncomeModal() {
+      document.getElementById('form-income').reset();
+      document.getElementById('income-date').value = todayISO();
+      populateDropdowns();
+      openModal('modal-income');
+    }
+
+    function saveIncome(e) {
+      e.preventDefault();
+      state.incomes.unshift({
+        id: 'i_' + Date.now(),
+        source: document.getElementById('income-source').value.trim(),
+        amount: Number(document.getElementById('income-amount').value),
+        freq: document.getElementById('income-freq').value,
+        date: document.getElementById('income-date').value,
+        memberId: document.getElementById('income-member').value
+      });
+      saveState();
+      closeModal('modal-income');
+      renderAll();
+      showToast(t('toastSaved'));
+    }
+
+    function deleteIncome(id) {
+      state.incomes = state.incomes.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast(t('toastDeleted'), 'danger');
+    }
+
+    // Expense CRUD
+    function openExpenseModal() {
+      document.getElementById('form-expense').reset();
+      document.getElementById('expense-date').value = todayISO();
+      populateDropdowns();
+      openModal('modal-expense');
+    }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      state.expenses.unshift({
+        id: 'e_' + Date.now(),
+        title: document.getElementById('expense-title').value.trim(),
+        amount: Number(document.getElementById('expense-amount').value),
+        date: document.getElementById('expense-date').value,
+        category: document.getElementById('expense-category').value,
+        memberId: document.getElementById('expense-member').value,
+        notes: document.getElementById('expense-notes').value.trim()
+      });
+      saveState();
+      closeModal('modal-expense');
+      renderAll();
+      showToast(t('toastSaved'));
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast(t('toastDeleted'), 'danger');
+    }
+
+    // ==================== RENDERING ====================
+    function renderAll() {
+      populateDropdowns();
+      renderDashboard();
+      renderFamily();
+      renderIncomeList();
+      renderExpensesList();
+      renderReportsTable();
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const { capital, totalIncome, totalExpenses, balance, savingsRate } = getBudgetTotals();
+
+      // Update Sticky Capital Balance Bar
+      const stickyBar = document.getElementById('sticky-capital-bar');
+      const stickyVal = document.getElementById('sticky-balance-value');
+      const stickyBadge = document.getElementById('sticky-balance-badge');
+      stickyVal.textContent = formatMoney(balance);
+
+      if (balance < 0) {
+        stickyBar.className = 'border-t border-rose-300 dark:border-rose-800 bg-rose-50/95 dark:bg-rose-950/80 transition-colors duration-200';
+        stickyVal.className = 'text-sm sm:text-base font-extrabold tabular-nums text-rose-700 dark:text-rose-400';
+        stickyBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white';
+        stickyBadge.textContent = t('deficitBadge');
+      } else if (balance > 0) {
+        stickyBar.className = 'border-t border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/40 transition-colors duration-200';
+        stickyVal.className = 'text-sm sm:text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400';
+        stickyBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white';
+        stickyBadge.textContent = t('surplusBadge');
+      } else {
+        stickyBar.className = 'border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-950/95 transition-colors duration-200';
+        stickyVal.className = 'text-sm sm:text-base font-extrabold tabular-nums text-slate-700 dark:text-slate-300';
+        stickyBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-500 text-white';
+        stickyBadge.textContent = t('balancedBadge');
+      }
+
+      // Update Capital Card
+      document.getElementById('kpi-capital-display').textContent = formatMoney(capital);
+      document.getElementById('quick-capital-input').value = capital;
+
+      document.getElementById('kpi-income').textContent = formatMoney(totalIncome);
+      document.getElementById('kpi-expenses').textContent = formatMoney(totalExpenses);
+
+      const balEl = document.getElementById('kpi-balance');
+      const balStatus = document.getElementById('kpi-balance-status');
+      const balWrap = document.getElementById('kpi-balance-icon-wrap');
+      balEl.setAttribute('dir', 'ltr');
+      balEl.textContent = formatMoney(balance);
+
+      if (balance > 0) {
+        balEl.className = 'text-lg sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400';
+        balWrap.className = 'w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center';
+        balStatus.textContent = t('surplus');
+      } else if (balance < 0) {
+        balEl.className = 'text-lg sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400';
+        balWrap.className = 'w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center';
+        balStatus.textContent = t('deficit');
+      } else {
+        balEl.className = 'text-lg sm:text-2xl font-extrabold text-slate-700 dark:text-slate-300';
+        balWrap.className = 'w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center';
+        balStatus.textContent = t('balanced');
+      }
+
+      document.getElementById('kpi-savings').textContent = `${savingsRate}%`;
+
+      // Chart: Categories
+      const catTotals = {};
+      state.expenses.forEach(e => {
+        catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0);
+      });
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      const catChart = document.getElementById('chart-categories');
+      if (sortedCats.length === 0) {
+        catChart.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${t('noData')}</p>`;
+      } else {
+        catChart.innerHTML = sortedCats.map(([id, amount]) => {
+          const cat = getCategory(id);
+          const pct = totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="flex items-center gap-2">
+                  <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 text-slate-500"></i>
+                  ${state.lang === 'ar' ? cat.ar : cat.en}
+                </span>
+                <span>${formatMoney(amount)} <span class="text-slate-400 font-semibold">(${pct}%)</span></span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full ${cat.color} rounded-full transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Chart: Members
+      const memTotals = {};
+      state.expenses.forEach(e => {
+        const key = e.memberId || 'general';
+        memTotals[key] = (memTotals[key] || 0) + Number(e.amount || 0);
+      });
+      const sortedMem = Object.entries(memTotals).sort((a, b) => b[1] - a[1]);
+      const memChart = document.getElementById('chart-members');
+      if (sortedMem.length === 0) {
+        memChart.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${t('noData')}</p>`;
+      } else {
+        memChart.innerHTML = sortedMem.map(([id, amount]) => {
+          const pct = totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>${getMemberName(id)}</span>
+                <span>${formatMoney(amount)} <span class="text-slate-400 font-semibold">(${pct}%)</span></span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Recent 5 Expenses
+      const recent = state.expenses.slice(0, 5);
+      const recentEl = document.getElementById('recent-expenses-list');
+      if (recent.length === 0) {
+        recentEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${t('noData')}</p>`;
+      } else {
+        recentEl.innerHTML = recent.map(e => {
+          const cat = getCategory(e.category);
+          return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl ${cat.soft} flex items-center justify-center shrink-0">
+                  <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold truncate">${e.title}</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${getMemberName(e.memberId)} • ${e.date}</p>
+                </div>
+              </div>
+              <span class="text-sm font-extrabold text-rose-600 dark:text-rose-400 shrink-0">-${formatMoney(e.amount)}</span>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function renderFamily() {
+      const males = state.members.filter(m => m.gender === 'male').length;
+      const females = state.members.filter(m => m.gender === 'female').length;
+      const totalAllow = state.members.reduce((s, m) => s + Number(m.allowance || 0), 0);
+
+      document.getElementById('family-summary-strip').innerHTML = `
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">${t('membersCount')}</p>
+          <p class="text-lg font-extrabold mt-0.5">${state.members.length}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">${t('boysCount')}</p>
+          <p class="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">${males}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">${t('girlsCount')}</p>
+          <p class="text-lg font-extrabold text-pink-600 dark:text-pink-400 mt-0.5">${females}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5">
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">${t('totalAllowances')}</p>
+          <p class="text-base sm:text-lg font-extrabold text-teal-600 dark:text-teal-400 mt-0.5">${formatMoney(totalAllow)}</p>
+        </div>
+      `;
+
+      const grid = document.getElementById('family-grid');
+      if (state.members.length === 0) {
+        grid.innerHTML = `<p class="text-sm text-slate-400 col-span-full text-center py-8">${t('noData')}</p>`;
+        return;
+      }
+
+      grid.innerHTML = state.members.map(m => {
+        const spent = state.expenses
+          .filter(e => e.memberId === m.id)
+          .reduce((s, e) => s + Number(e.amount || 0), 0);
+        const left = Number(m.allowance || 0) - spent;
+        const pct = m.allowance > 0 ? Math.min(100, Math.round((spent / m.allowance) * 100)) : 0;
+        const avatarBg = m.gender === 'female' ? 'bg-pink-100 text-pink-600 dark:bg-pink-900/40 dark:text-pink-300' : 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300';
+
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl ${avatarBg} flex items-center justify-center font-extrabold text-base shrink-0">
+                  ${m.name.charAt(0)}
+                </div>
+                <div class="min-w-0">
+                  <h4 class="font-extrabold text-sm truncate">${m.name}</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${getRoleLabel(m.role)} • ${m.age} ${t('ageUnit')}</p>
+                  ${m.phone ? `<p dir="ltr" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate text-start">📞 ${m.phone}</p>` : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openMemberModal('${m.id}')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="deleteMember('${m.id}')" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-500">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5">
+              <div>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">${t('allowanceLabel')}</p>
+                <p class="text-xs font-extrabold">${formatMoney(m.allowance)}</p>
+                <p class="text-[9px] text-slate-400">${getFreqLabel(m.freq)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">${t('spentLabel')}</p>
+                <p class="text-xs font-extrabold text-rose-600 dark:text-rose-400">${formatMoney(spent)}</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">${t('remainingLabel')}</p>
+                <p dir="ltr" class="text-xs font-extrabold ${left >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${formatMoney(left)}</p>
+              </div>
+            </div>
+
+            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${left >= 0 ? 'bg-teal-500' : 'bg-rose-500'} rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+
+            <button onclick="sendMemberWhatsApp('${m.id}')"
+              class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+              <i data-lucide="message-circle" class="w-4 h-4"></i>
+              <span>${t('sendMemberWA')}</span>
+            </button>
+          </div>`;
+      }).join('');
+    }
+
+    function renderIncomeList() {
+      const list = document.getElementById('income-list');
+      document.getElementById('income-count-badge').textContent = state.incomes.length;
+      if (state.incomes.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${t('noData')}</p>`;
+        return;
+      }
+      list.innerHTML = state.incomes.map(i => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold truncate">${i.source}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${getMemberName(i.memberId)} • ${getFreqLabel(i.freq)} • ${i.date}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">+${formatMoney(i.amount)}</span>
+            <button onclick="deleteIncome('${i.id}')" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-500">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderExpensesList() {
+      const search = (document.getElementById('filter-search').value || '').toLowerCase();
+      const catFilter = document.getElementById('filter-category').value || 'all';
+      const memFilter = document.getElementById('filter-member').value || 'all';
+
+      const filtered = state.expenses.filter(e => {
+        const matchSearch = e.title.toLowerCase().includes(search) || (e.notes || '').toLowerCase().includes(search);
+        const matchCat = catFilter === 'all' || e.category === catFilter;
+        const matchMem = memFilter === 'all' || (e.memberId || 'general') === memFilter;
+        return matchSearch && matchCat && matchMem;
+      });
+
+      document.getElementById('expense-count-badge').textContent = filtered.length;
+      const list = document.getElementById('expenses-list');
+      if (filtered.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">${t('noData')}</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(e => {
+        const cat = getCategory(e.category);
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${cat.soft} flex items-center justify-center shrink-0">
+                <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-bold truncate">${e.title}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  ${state.lang === 'ar' ? cat.ar : cat.en} • ${getMemberName(e.memberId)} • ${e.date}
+                  ${e.notes ? ` • ${e.notes}` : ''}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-sm font-extrabold text-rose-600 dark:text-rose-400">-${formatMoney(e.amount)}</span>
+              <button onclick="deleteExpense('${e.id}')" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-500">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderReportsTable() {
+      const total = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const map = {};
+      state.expenses.forEach(e => {
+        if (!map[e.category]) map[e.category] = { count: 0, sum: 0 };
+        map[e.category].count++;
+        map[e.category].sum += Number(e.amount || 0);
+      });
+      const rows = Object.entries(map).sort((a, b) => b[1].sum - a[1].sum);
+      const tbody = document.getElementById('report-category-table');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">${t('noData')}</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(([id, data]) => {
+        const cat = getCategory(id);
+        const pct = total > 0 ? ((data.sum / total) * 100).toFixed(1) : 0;
+        return `
+          <tr>
+            <td class="py-3 font-bold flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg ${cat.soft} flex items-center justify-center"><i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i></span>
+              ${state.lang === 'ar' ? cat.ar : cat.en}
+            </td>
+            <td class="py-3 text-slate-600 dark:text-slate-300">${data.count}</td>
+            <td class="py-3 font-extrabold">${formatMoney(data.sum)}</td>
+            <td class="py-3 text-teal-600 dark:text-teal-400 font-bold">${pct}%</td>
+          </tr>`;
+      }).join('');
+    }
+
+    // ==================== EXPORT & RESET ====================
+    function exportCSV() {
+      const headers = ['Date', 'Title', 'Category', 'Member', 'Amount', 'Currency', 'Notes'];
+      const rows = state.expenses.map(e => {
+        const cat = getCategory(e.category);
+        return [
+          e.date,
+          `"${(e.title || '').replace(/"/g, '""')}"`,
+          `"${state.lang === 'ar' ? cat.ar : cat.en}"`,
+          `"${getMemberName(e.memberId)}"`,
+          e.amount,
+          state.currency,
+          `"${(e.notes || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      downloadBlob(csv, 'family-budget-expenses.csv', 'text/csv;charset=utf-8;');
+      showToast(t('toastExported'));
+    }
+
+    function exportJSON() {
+      const data = JSON.stringify(state, null, 2);
+      downloadBlob(data, 'family-budget-backup.json', 'application/json');
+      showToast(t('toastExported'));
+    }
+
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadSampleData(notify = false) {
+      const sample = getSampleData();
+      state.capital = sample.capital;
+      state.members = sample.members;
+      state.incomes = sample.incomes;
+      state.expenses = sample.expenses;
+      saveState();
+      renderAll();
+      if (notify) showToast(t('toastSampleLoaded'));
+    }
+
+    function confirmClearAll() {
+      state.capital = 0;
+      state.members = [];
+      state.incomes = [];
+      state.expenses = [];
+      saveState();
+      closeModal('modal-clear');
+      renderAll();
+      showToast(t('toastCleared'), 'danger');
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      setupManifest();
+      applyTheme();
+      applyLanguage();
+      switchTab('dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
