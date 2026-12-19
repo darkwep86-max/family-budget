@@ -725,6 +725,32 @@
 
     loadState();
     render();
+    <script>
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.getElementById('btn-install') || document.querySelector('[data-install]');
+  if (btn) btn.style.display = 'inline-block';
+});
+
+const installBtn = document.getElementById('btn-install') || document.querySelector('[data-install]');
+if (installBtn) {
+  installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBtn.style.display = 'none';
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
   </script>
 </body>
 </html>
